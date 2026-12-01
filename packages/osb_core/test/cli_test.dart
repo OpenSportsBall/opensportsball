@@ -46,7 +46,7 @@ class FakeService {
             return json({
               'access_token': jwt({'sub': 'acct-1'}),
               'id_token': jwt({'email': 'coach@example.com'}),
-              'refresh_token': 'r1',
+              'refresh_token': 'refresh-token-1',
               'expires_in': 3600,
             });
           case 'api.osb.test/games':
@@ -200,7 +200,7 @@ void main() {
     expect(e[0], containsPair('browserOpened', true));
     expect(e[1], containsPair('email', 'coach@example.com'));
     // Nothing secret is printed.
-    expect(out.toString(), isNot(contains('r1')));
+    expect(out.toString(), isNot(contains('refresh-token-1')));
     expect(out.toString(), isNot(contains(service.tokenForm!['code_verifier']!)));
     expect((await Session.restore(store, service.client))!.accountId, 'acct-1');
 
