@@ -179,9 +179,18 @@ Future<List<String>> sendShared({
     final id = started['contributionId'] as String;
     var n = 0;
     onProgress?.call((name: name, filesDone: 0, files: files.length));
+    // The server says where each file goes, not which files: only what the
+    // engine listed (checked above) is read, and only sent over HTTPS.
+    final listed = {for (final f in files) f['path'] as String};
     for (final u in (started['uploads'] as List).cast<Map>()) {
-      final req = http.Request('PUT', Uri.parse(u['url'] as String))
-        ..bodyBytes = await File('${recording.path}/${u['path']}').readAsBytes();
+      final path = u['path'], url = u['url'];
+      if (path is! String || !listed.contains(path)) {
+        throw OsbException('The server asked for a file that isn\'t part of what is shared ($path).');
+      }
+      if (url is! String || !isAcceptableApiUrl(url)) {
+        throw OsbException('The server gave an unexpected address to send $path to.');
+      }
+      final req = http.Request('PUT', Uri.parse(url))..bodyBytes = await File('${recording.path}/$path').readAsBytes();
       for (final h in ((u['headers'] as Map?) ?? {}).entries) {
         // The length is the body's own; the checksum is what the link was signed for.
         if ('${h.key}'.toLowerCase() != 'content-length') req.headers['${h.key}'] = '${h.value}';
