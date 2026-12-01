@@ -173,6 +173,13 @@
             "null"
           ],
           "description": "The YouTube copy (game-youtube.mp4, 1440p) when the job asked for one and it is made."
+        },
+        "panoramaOutput": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The whole-field panorama (game-panorama.mp4) when the job asked for one and it is made."
         }
       },
       "required": [
@@ -343,6 +350,13 @@
             "null"
           ],
           "description": "The YouTube copy (game-youtube.mp4, 1440p) when the job asked for one and it is made."
+        },
+        "panoramaOutput": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The whole-field panorama (game-panorama.mp4) when the job asked for one and it is made."
         }
       }
     },

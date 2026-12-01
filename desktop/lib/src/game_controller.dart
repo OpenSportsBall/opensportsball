@@ -48,6 +48,7 @@ const stepNames = {
   'game': 'Processing the game',
   'mux': 'Adding the sound',
   'youtube': 'Making the copy for YouTube',
+  'panorama': 'Making the panorama',
   'cleanup': 'Tidying up',
 };
 
@@ -164,6 +165,13 @@ class GameController extends ChangeNotifier {
   /// (the setting was switched on later, or the copy failed): [run] makes
   /// just the copy.
   bool get youtubeCopyMissing => phase == Phase.done && settings.youtubeCopy && youtubeOutput == null;
+
+  /// The panorama of the whole field, once made.
+  String? panoramaOutput;
+
+  /// The game is done and Settings ask for a panorama it doesn't have:
+  /// [run] makes just the panorama.
+  bool get panoramaMissing => phase == Phase.done && settings.panorama && panoramaOutput == null;
   bool pausedForBattery = false;
   bool _disposed = false;
 
@@ -310,6 +318,7 @@ class GameController extends ChangeNotifier {
           folder!.path,
           height: settings.outputHeight,
           youtubeCopy: settings.youtubeCopy,
+          panorama: settings.panorama,
           maxChunks: _maxChunks,
         ),
       ),
@@ -362,6 +371,7 @@ class GameController extends ChangeNotifier {
     ball = BallCheck.of(status.raw) ?? ball;
     chunkDetails = ChunkDetail.listOf(status.raw['chunkDetails']);
     youtubeOutput = status.youtubeOutput;
+    panoramaOutput = status.panoramaOutput;
   }
 
   /// Asks the engine where each chunk stands (it reads its own files, so
@@ -373,10 +383,13 @@ class GameController extends ChangeNotifier {
     final status = statusLine(r.stdout as String);
     if (status == null) return;
     // Asked while the engine was working: by now it may have made the
-    // YouTube copy and said so, which this older answer doesn't know.
+    // YouTube copy or the panorama and said so, which this older answer
+    // doesn't know.
     final copy = youtubeOutput;
+    final pano = panoramaOutput;
     _takeStatus(status);
     youtubeOutput ??= copy;
+    panoramaOutput ??= pano;
     notifyListeners();
   }
 
@@ -395,6 +408,7 @@ class GameController extends ChangeNotifier {
           (complete ? await _footageSeconds() : null) ?? bytes / footageBps,
           height: settings.outputHeight,
           youtubeCopy: settings.youtubeCopy,
+          panorama: settings.panorama,
         );
     checks = await preflight(folder: folder!.path, footageBytes: complete ? 0 : bytes, runBytes: run);
   }
@@ -708,6 +722,7 @@ class GameController extends ChangeNotifier {
     } else if (e.event == 'done' && e.output != null) {
       output = e.output;
       youtubeOutput = e.youtubeOutput;
+      panoramaOutput = e.panoramaOutput;
       ball = BallCheck.of(e.raw) ?? ball;
     }
   }
@@ -883,8 +898,8 @@ class GameController extends ChangeNotifier {
 
   Future<void> run() async {
     if (busy) return;
-    final wasDone = phase == Phase.done; // only the YouTube copy is to be made
-    // What Settings say now (the video size, the YouTube copy), and the room
+    final wasDone = phase == Phase.done; // only the YouTube copy or the panorama is to be made
+    // What Settings say now (the video size, the YouTube copy, the panorama), and the room
     // there is now: no start the engine would refuse.
     await _recheck();
     if (blocked) {
@@ -936,7 +951,7 @@ class GameController extends ChangeNotifier {
   Future<void> regenerate(Set<RegenPart> picked) async {
     final dir = folder;
     if (dir == null || !canRegenerate) return;
-    final parts = regenWith(picked, youtubeCopy: settings.youtubeCopy);
+    final parts = regenWith(picked, youtubeCopy: settings.youtubeCopy, panorama: settings.panorama);
     if (parts.isEmpty) return;
     phase = Phase.loading;
     error = null;
@@ -957,8 +972,9 @@ class GameController extends ChangeNotifier {
       ball = null;
     }
     youtubeOutput = null;
+    panoramaOutput = null;
     await _refresh();
-    if (phase == Phase.readyToRun || youtubeCopyMissing) await run();
+    if (phase == Phase.readyToRun || youtubeCopyMissing || panoramaMissing) await run();
   }
 
   /// Pauses on battery (the run carries on where it was once plugged in).
@@ -1018,7 +1034,8 @@ class GameController extends ChangeNotifier {
 
   /// The game video is in the game's folder: [deleteLocal] deletes it too.
   bool get videoInFolder =>
-      folder != null && [output, youtubeOutput].any((o) => o != null && o.startsWith('${folder!.path}/'));
+      folder != null &&
+      [output, youtubeOutput, panoramaOutput].any((o) => o != null && o.startsWith('${folder!.path}/'));
 
   /// How much of this Mac's disk the game's folder takes.
   Future<int> localBytes() async {
@@ -1083,6 +1100,7 @@ class GameController extends ChangeNotifier {
     }
     output = null;
     youtubeOutput = null;
+    panoramaOutput = null;
     questions = null;
     chunkDetails = const [];
     ball = null;

@@ -15,19 +15,23 @@ Future<void> showRegenerate(BuildContext context, GameController ctl) async {
       // A game with no video (stopped part-way, or its video moved away) has the video to make whatever is picked.
       hasVideo: ctl.phase == Phase.done,
       youtubeCopy: ctl.settings.youtubeCopy,
+      panorama: ctl.settings.panorama,
     ),
   );
   if (picked != null && picked.isNotEmpty) await ctl.regenerate(picked);
 }
 
 class RegenerateDialog extends StatefulWidget {
-  const RegenerateDialog({super.key, required this.hasVideo, required this.youtubeCopy});
+  const RegenerateDialog({super.key, required this.hasVideo, required this.youtubeCopy, this.panorama = false});
 
   /// The game video is there: without it, the video is always made.
   final bool hasVideo;
 
   /// Settings ask for a 1440p copy for YouTube.
   final bool youtubeCopy;
+
+  /// Settings ask for a panorama of the whole field.
+  final bool panorama;
 
   @override
   State<RegenerateDialog> createState() => _RegenerateDialogState();
@@ -37,8 +41,11 @@ class _RegenerateDialogState extends State<RegenerateDialog> {
   /// What the user ticked; what is made again is [_parts].
   late final Set<RegenPart> _picked = {RegenPart.video};
 
-  Set<RegenPart> _with(Set<RegenPart> picked) =>
-      regenWith({...picked, if (!widget.hasVideo) RegenPart.video}, youtubeCopy: widget.youtubeCopy);
+  Set<RegenPart> _with(Set<RegenPart> picked) => regenWith(
+    {...picked, if (!widget.hasVideo) RegenPart.video},
+    youtubeCopy: widget.youtubeCopy,
+    panorama: widget.panorama,
+  );
 
   Set<RegenPart> get _parts => _with(_picked);
 
@@ -105,6 +112,13 @@ class _RegenerateDialogState extends State<RegenerateDialog> {
                   'Make the YouTube copy',
                   'The 1440p copy, made from the video: always done when the video is made again.',
                 ),
+              if (widget.panorama)
+                row(
+                  RegenPart.panorama,
+                  'Make the panorama',
+                  'Renders the whole field again. It has no ball, players or camera in it, so the choices above '
+                      'don’t change it.',
+                ),
               const SizedBox(height: 12),
               if (video && widget.hasVideo)
                 Text(
@@ -114,6 +128,10 @@ class _RegenerateDialogState extends State<RegenerateDialog> {
                 )
               else if (parts.contains(RegenPart.youtube) && !video)
                 Text('The YouTube copy is deleted and made again; the game video stays.', style: t.bodyMedium),
+              if (parts.contains(RegenPart.panorama)) ...[
+                const SizedBox(height: 8),
+                Text('The panorama is deleted and made again, which takes a few hours.', style: t.bodyMedium),
+              ],
               if (video) ...[
                 const SizedBox(height: 8),
                 Text('It takes hours, and starts straight away.', style: t.bodyMedium?.copyWith(color: c.inkMuted)),

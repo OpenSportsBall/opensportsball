@@ -77,6 +77,10 @@ class Settings extends ChangeNotifier {
   /// a 1440p upload with a better codec and bitrate than a 1080p one.
   bool get youtubeCopy => _values['youtubeCopy'] == true && outputHeight < 1440;
 
+  /// Beside game.mp4, also game-panorama.mp4: the whole field, everything
+  /// both phones see, to pan and zoom in a player.
+  bool get panorama => _values['panorama'] == true;
+
   /// For development: process only this many chunks of a game (the job's
   /// maxChunks); null for the whole game.
   /// For development: download only the first this many segments of each
@@ -298,15 +302,20 @@ const gb = 1000 * 1000 * 1000;
 /// and game.mp4 are on disk together at the end.
 const _pieceBps = 16e6 / 8, _game1440Bps = 33e6 / 8, _runMargin = 3 * gb;
 
+/// The panorama, as the engine counts it (PANO_BPS): its pieces and their
+/// join are on disk together too.
+const _panoBps = 40e6 / 8;
+
 /// Two phones' footage, in bytes a second of game (38 GB for 100 minutes).
 const footageBps = 6.3e6;
 
 /// The app's own estimate of the free space `run` asks for a game of
 /// [seconds], for before the engine can say (its status's diskNeededBytes).
-int estimateRunBytes(double seconds, {int height = 1080, bool youtubeCopy = false}) {
+int estimateRunBytes(double seconds, {int height = 1080, bool youtubeCopy = false, bool panorama = false}) {
   final game = height >= 1440 ? _game1440Bps : _pieceBps;
   final copy = youtubeCopy && height < 1440 ? _game1440Bps : 0;
-  return (seconds * (2 * _pieceBps + game + copy)).round() + _runMargin;
+  final pano = panorama ? 2 * _panoBps : 0;
+  return (seconds * (2 * _pieceBps + game + copy + pano)).round() + _runMargin;
 }
 
 /// docs/MAC-APP-PLAN.md, "Pre-flight": Apple Silicon, 16 GB, room for the
