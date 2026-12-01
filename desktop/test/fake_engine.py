@@ -54,11 +54,13 @@ def chunk_details(done):
 if cmd == "status":
     out = rec / "fullgame" / "game.mp4"
     copy = out.with_name("game-youtube.mp4")
+    pano = out.with_name("game-panorama.mp4")
     done = 4 if out.exists() else 0
     need = eng / "disk-needed"  # a test puts the figure here
     emit("status", prepared=(eng / "questions.json").exists(), pending=pending(), pieces=0,
          **({"diskNeededBytes": int(need.read_text())} if need.exists() else {}),
          output=str(out) if out.exists() else None, youtubeOutput=str(copy) if copy.exists() else None,
+         panoramaOutput=str(pano) if pano.exists() else None,
          chunkDetails=chunk_details(done) if done else [],
          **(ball(done) if done else {}))
 elif cmd == "label" and args[:1] == ["ball"]:
@@ -161,4 +163,13 @@ elif cmd == "run":
             copy.write_bytes(b"a bigger not really a video")
             emit("step", step="youtube", status="done", seconds=0.1)
         yt = {"youtubeOutput": str(copy)}
-    emit("done", output=str(out), **yt, seconds=1, **ball(4))
+    pn = {}
+    if job.get("output", {}).get("panorama"):  # beside game.mp4; a finished game gets only the panorama
+        pano = out.with_name("game-panorama.mp4")
+        if not pano.exists():
+            emit("step", step="panorama", status="started")
+            emit("progress", stage="panorama", fraction=0.5, chunks=4, elapsedS=1, etaS=1)
+            pano.write_bytes(b"a wider not really a video")
+            emit("step", step="panorama", status="done", seconds=0.1)
+        pn = {"panoramaOutput": str(pano)}
+    emit("done", output=str(out), **yt, **pn, seconds=1, **ball(4))

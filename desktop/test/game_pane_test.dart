@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 The OpenSportsBall Authors
 // SPDX-License-Identifier: Apache-2.0
 
+import 'package:osb_desktop/src/ui/settings_dialog.dart';
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -71,6 +73,26 @@ void main() {
     expect(ctl.etaIsEstimate, isFalse);
     expect(ctl.shownFraction, 0.1);
     expect(runDetail(ctl), '10% · 52 min so far · about 3 h 24 min left');
+  });
+
+  testWidgets('Settings: the panorama switch is saved', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('osb-settings');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final settings = Settings.inMemory(File('${dir.path}/settings.json'), {'workFolder': dir.path});
+    expect(settings.panorama, isFalse);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: SettingsDialog(settings: settings)),
+      ),
+    );
+    expect(find.text('Also make a panorama video of the whole field'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('panorama')));
+    await tester.pump();
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Save'));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    expect(settings.panorama, isTrue);
   });
 
   testWidgets('Regenerate video: each stage switched on or off, with what follows from it', (tester) async {

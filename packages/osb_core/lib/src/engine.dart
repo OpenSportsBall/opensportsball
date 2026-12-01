@@ -47,6 +47,9 @@ class EngineEvent {
 
   /// The 1440p copy for YouTube, when the job asked for one and it is made.
   String? get youtubeOutput => raw['youtubeOutput'] as String?;
+
+  /// The whole-field panorama, when the job asked for one and it is made.
+  String? get panoramaOutput => raw['panoramaOutput'] as String?;
   List<String> get pending => [for (final p in (raw['pending'] as List? ?? [])) '$p'];
 
   /// A line that isn't an event (a stray print), or null.
@@ -63,11 +66,22 @@ class EngineEvent {
 
 /// The engine-job.schema.json file for one recording folder. With
 /// [youtubeCopy], a 1080p game.mp4 gets a 1440p game-youtube.mp4 beside it
-/// (a 1440p game.mp4 is that file already).
-Map<String, Object?> engineJob(String recordingFolder, {int height = 1080, bool youtubeCopy = false, int? maxChunks}) => {
+/// (a 1440p game.mp4 is that file already). With [panorama], the whole
+/// field is also written as game-panorama.mp4.
+Map<String, Object?> engineJob(
+  String recordingFolder, {
+  int height = 1080,
+  bool youtubeCopy = false,
+  bool panorama = false,
+  int? maxChunks,
+}) => {
       'schemaVersion': 1,
       'recording': recordingFolder,
-      'output': {'height': height, if (youtubeCopy && height < 1440) 'youtubeCopy': true},
+      'output': {
+        'height': height,
+        if (youtubeCopy && height < 1440) 'youtubeCopy': true,
+        if (panorama) 'panorama': true,
+      },
       if (maxChunks != null) 'options': {'maxChunks': maxChunks},
     };
 

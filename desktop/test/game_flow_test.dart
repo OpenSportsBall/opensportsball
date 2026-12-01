@@ -354,12 +354,74 @@ void main() {
     expect(ctl.phase, Phase.done);
   });
 
+  test('the panorama: made beside game.mp4, and alone for a game already done', () async {
+    final ctl = controller(fakeServer());
+    await ctl.open();
+    await ctl.startDownload();
+    await ctl.answer((a) => a.approvePitch(ctl.questions!.pitch!.round, share: false));
+    await ctl.run();
+    expect(ctl.phase, Phase.done);
+    expect(ctl.panoramaOutput, isNull);
+    expect(ctl.panoramaMissing, isFalse);
+
+    // Switched on in Settings afterwards: the finished game says it has none, and run makes just that.
+    await settings.set('panorama', true);
+    expect(ctl.panoramaMissing, isTrue);
+    final game = File(ctl.output!);
+    final made = game.lastModifiedSync();
+    final activities = <String?>{};
+    ctl.addListener(() => activities.add(ctl.activity));
+    await ctl.run();
+    expect(ctl.phase, Phase.done);
+    expect(ctl.panoramaOutput, endsWith('fullgame/game-panorama.mp4'));
+    expect(File(ctl.panoramaOutput!).existsSync(), isTrue);
+    expect(ctl.panoramaMissing, isFalse);
+    expect(ctl.videoInFolder, isTrue);
+    expect(game.lastModifiedSync(), made); // the game wasn't processed again
+    expect(activities, contains('Making the panorama'));
+    expect((jsonDecode(File('${ctl.folder!.path}/job.json').readAsStringSync()) as Map)['output'], {
+      'height': 1080,
+      'panorama': true,
+    });
+
+    // A new launch finds both.
+    final again = controller(fakeServer());
+    await again.open();
+    expect(again.phase, Phase.done);
+    expect(again.panoramaOutput, ctl.panoramaOutput);
+
+    // Made again on its own: the game video isn't touched. Making the video again leaves the panorama.
+    final pano = File(ctl.panoramaOutput!)..writeAsStringSync('the old panorama');
+    await ctl.regenerate({RegenPart.panorama});
+    expect(ctl.phase, Phase.done);
+    expect(pano.readAsStringSync(), isNot('the old panorama'));
+    expect(game.lastModifiedSync(), made);
+    pano.writeAsStringSync('kept');
+    await ctl.regenerate({RegenPart.video});
+    expect(ctl.phase, Phase.done);
+    expect(pano.readAsStringSync(), 'kept');
+    expect(ctl.panoramaOutput, pano.path);
+  });
+
+  test('the panorama is made again only when picked, and only if Settings ask for one', () {
+    expect(regenWith({RegenPart.video}, youtubeCopy: false, panorama: true), {RegenPart.video});
+    expect(regenWith({RegenPart.ball}, youtubeCopy: true, panorama: true), {
+      RegenPart.ball,
+      RegenPart.video,
+      RegenPart.youtube,
+    });
+    expect(regenWith({RegenPart.panorama}, youtubeCopy: false, panorama: true), {RegenPart.panorama});
+    expect(regenWith({RegenPart.panorama}, youtubeCopy: false), isEmpty);
+  });
+
   test('the app\'s estimate of the room a game needs is the engine\'s sum', () {
     // 100 minutes: pieces, their join and game.mp4 at 12 GB each, and the margin (the engine said 39 GB).
     expect(estimateRunBytes(6000), 39 * gb);
     expect(estimateRunBytes(6000, height: 1440), closeTo(51.75 * gb, 1));
     expect(estimateRunBytes(6000, youtubeCopy: true), closeTo(63.75 * gb, 1));
     expect(estimateRunBytes(6000, height: 1440, youtubeCopy: true), estimateRunBytes(6000, height: 1440));
+    // The panorama's pieces and their join, 30 GB each.
+    expect(estimateRunBytes(6000, panorama: true), 99 * gb);
   });
 
   test('offline, sharing says so and the game carries on', () async {

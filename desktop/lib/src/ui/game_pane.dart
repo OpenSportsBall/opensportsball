@@ -474,6 +474,20 @@ class _Body extends StatelessWidget {
                 style: t.bodyMedium,
               ),
             ],
+            if (ctl.panoramaOutput != null) ...[
+              const SizedBox(height: 12),
+              Text('The panorama shows the whole field for the whole game, to pan and zoom in.', style: t.bodyMedium),
+              const SizedBox(height: 4),
+              SelectableText(ctl.panoramaOutput!, style: t.bodySmall?.copyWith(fontFamily: BrandFonts.mono)),
+            ],
+            if (ctl.panoramaMissing) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Settings ask for a panorama of the whole field, and this game has none yet. '
+                'Making it takes a few hours and about 30 GB for a 100-minute game.',
+                style: t.bodyMedium,
+              ),
+            ],
             const SizedBox(height: 16),
             Wrap(
               spacing: 12,
@@ -499,6 +513,18 @@ class _Body extends StatelessWidget {
                     onPressed: ctl.busy ? null : ctl.run,
                     icon: const Icon(Icons.upload_outlined),
                     label: const Text('Make the YouTube copy'),
+                  ),
+                if (ctl.panoramaOutput != null)
+                  OutlinedButton.icon(
+                    onPressed: () => revealInFinder(ctl.panoramaOutput!),
+                    icon: const Icon(Icons.panorama_outlined),
+                    label: const Text('Show the panorama'),
+                  ),
+                if (ctl.panoramaMissing)
+                  OutlinedButton.icon(
+                    onPressed: ctl.busy ? null : ctl.run,
+                    icon: const Icon(Icons.panorama_outlined),
+                    label: const Text('Make the panorama'),
                   ),
                 if (ctl.chunkDetails.isNotEmpty) segments,
                 OutlinedButton.icon(

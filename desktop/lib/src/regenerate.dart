@@ -25,12 +25,18 @@ enum RegenPart {
 
   /// The 1440p copy of the video for YouTube.
   youtube,
+
+  /// The panorama of the whole field (`fullgame/game-panorama.mp4`).
+  panorama,
 }
 
 /// [picked] and what has to be made again with it: the video is made from
-/// the ball and the players, and the YouTube copy from the video.
-Set<RegenPart> regenWith(Set<RegenPart> picked, {required bool youtubeCopy}) {
+/// the ball and the players, and the YouTube copy from the video. The
+/// panorama is made from the footage alone (no ball, players or camera in
+/// it), so nothing else makes it again: only picking it does.
+Set<RegenPart> regenWith(Set<RegenPart> picked, {required bool youtubeCopy, bool panorama = false}) {
   final parts = {...picked};
+  if (!panorama) parts.remove(RegenPart.panorama);
   if (parts.contains(RegenPart.ball) || parts.contains(RegenPart.players)) parts.add(RegenPart.video);
   if (parts.contains(RegenPart.video) && youtubeCopy) parts.add(RegenPart.youtube);
   if (!youtubeCopy && !parts.contains(RegenPart.video)) parts.remove(RegenPart.youtube);
@@ -85,5 +91,10 @@ Future<void> clearForRegen(Directory folder, Set<RegenPart> parts) async {
   }
   if (parts.contains(RegenPart.youtube)) {
     await remove('fullgame/game-youtube.mp4');
+  }
+  if (parts.contains(RegenPart.panorama)) {
+    await remove('fullgame/game-panorama.mp4');
+    await remove('fullgame/game-panorama.json');
+    await removeNamed('fullgame/pieces', (n) => n.startsWith('pano_'));
   }
 }
