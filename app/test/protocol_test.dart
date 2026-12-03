@@ -194,4 +194,18 @@ void main() {
     expect(RecordingSettings.fromJson(old).sport, Sport.soccer);
     expect(RecordingSettings.fromJson({...old, 'sport': 'curling'}).sport, Sport.soccer);
   });
+
+  test('recording rate round-trips, sets the capture bitrate, and defaults to 20 Mbps', () {
+    expect(const RecordingSettings().toCaptureConfig().bitrateBps, 20000000);
+    for (final mbps in RecordingSettings.bitrateChoicesMbps) {
+      final s = RecordingSettings.fromJson(RecordingSettings(bitrateMbps: mbps).toJson());
+      expect(s.bitrateMbps, mbps);
+      expect(s.toCaptureConfig().bitrateBps, mbps * 1000000);
+    }
+    expect(const RecordingSettings(resolution: Resolution.hd1080, bitrateMbps: 8).toCaptureConfig().bitrateBps,
+        8000000);
+    final old = const RecordingSettings().toJson()..remove('bitrateMbps');
+    expect(RecordingSettings.fromJson(old).bitrateMbps, 20);
+    expect(RecordingSettings.fromJson({...old, 'bitrateMbps': 50}).bitrateMbps, 20);
+  });
 }

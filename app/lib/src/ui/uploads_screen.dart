@@ -77,7 +77,7 @@ class _UploadsScreenState extends State<UploadsScreen> {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Upload on Wi-Fi only'),
-                subtitle: const Text('Recordings are large: about 16 GB per hour at 4K.'),
+                subtitle: const Text('Recordings are large: about 9 GB per hour at the default recording rate.'),
                 value: u.wifiOnly,
                 onChanged: (v) => u.setWifiOnly(v),
               ),
