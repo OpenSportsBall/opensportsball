@@ -94,8 +94,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ListTile(
             title: const Text('Resolution'),
             subtitle: Text(_s.resolution == Resolution.uhd4k
-                ? 'Best for ball tracking. About 16 GB per hour per phone.'
-                : 'Longer battery life. About 7 GB per hour per phone.'),
+                ? 'Best for ball tracking.'
+                : 'Longer battery life.'),
             trailing: SegmentedButton<Resolution>(
               segments: [
                 for (final r in Resolution.values)
@@ -103,6 +103,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
               selected: {_s.resolution},
               onSelectionChanged: (v) => _set(_s.copyWith(resolution: v.first)),
+            ),
+          ),
+          ListTile(
+            title: const Text('Recording rate (Mbps)'),
+            subtitle: Text(_rateNote(_s.bitrateMbps)),
+            trailing: SegmentedButton<int>(
+              segments: [
+                for (final r in RecordingSettings.bitrateChoicesMbps)
+                  ButtonSegment(value: r, label: Text('$r')),
+              ],
+              selected: {_s.bitrateMbps},
+              onSelectionChanged: (v) => _set(_s.copyWith(bitrateMbps: v.first)),
             ),
           ),
           ListTile(
@@ -141,6 +153,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
       )),
     );
   }
+}
+
+/// What a recording rate means for quality, and its size on disk.
+String _rateNote(int mbps) {
+  final gbPerHour = (mbps * 3600 / 8 / 1000).round();
+  final quality = switch (mbps) {
+    >= 35 => 'Highest quality.',
+    >= 20 => 'Recommended.',
+    _ => 'Smaller files, but the ball is harder to find when it is far away.',
+  };
+  return '$quality About $gbPerHour GB per hour per phone.';
 }
 
 class _SectionHeader extends StatelessWidget {

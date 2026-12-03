@@ -9,7 +9,7 @@ import 'dart:math' as math;
 
 import 'package:dual_camera/dual_camera.dart';
 
-const kAppVersion = '0.1.0';
+const kAppVersion = '0.1.2';
 
 /// Who this phone is. `deviceId` is generated once and persisted.
 class DeviceIdentity {
@@ -47,6 +47,7 @@ class DeviceIdentity {
 class RecordingSettings {
   const RecordingSettings({
     this.resolution = Resolution.uhd4k,
+    this.bitrateMbps = defaultBitrateMbps,
     this.lockExposure = false,
     this.segmentMinutes = 5,
     this.darkenScreen = true,
@@ -56,6 +57,11 @@ class RecordingSettings {
   factory RecordingSettings.fromJson(Map<String, Object?> j) =>
       RecordingSettings(
         resolution: Resolution.values.byName(j['resolution'] as String),
+        // Absent in settings saved (or sent over BLE) by older versions,
+        // which recorded 4K at 35 Mbps and 1080p at 16.
+        bitrateMbps: bitrateChoicesMbps.contains(j['bitrateMbps'])
+            ? j['bitrateMbps'] as int
+            : defaultBitrateMbps,
         lockExposure: j['lockExposure'] as bool,
         segmentMinutes: j['segmentMinutes'] as int,
         // Absent in settings saved (or sent over BLE) by older versions.
@@ -63,7 +69,18 @@ class RecordingSettings {
         sport: Sport.fromName(j['sport'] as String?) ?? Sport.soccer,
       );
 
+  /// The video bitrates offered, highest first.
+  static const bitrateChoicesMbps = [35, 20, 12, 8];
+
+  /// Ball detection and the follow cam score the same on 20 Mbps footage
+  /// as on 35; below 20 the far ball is found less often.
+  static const defaultBitrateMbps = 20;
+
   final Resolution resolution;
+
+  /// Video bitrate, one of [bitrateChoicesMbps]. Main sends this to
+  /// Secondary.
+  final int bitrateMbps;
   final bool lockExposure;
   final int segmentMinutes;
 
@@ -80,7 +97,7 @@ class RecordingSettings {
         height: resolution.height,
         fps: 30,
         codec: VideoCodec.hevc,
-        bitrateBps: resolution.bitrateBps,
+        bitrateBps: bitrateMbps * 1000000,
         lens: Lens.ultrawide,
         segmentDuration: Duration(minutes: segmentMinutes),
         lockExposure: lockExposure,
@@ -88,6 +105,7 @@ class RecordingSettings {
 
   RecordingSettings copyWith({
     Resolution? resolution,
+    int? bitrateMbps,
     bool? lockExposure,
     int? segmentMinutes,
     bool? darkenScreen,
@@ -95,6 +113,7 @@ class RecordingSettings {
   }) =>
       RecordingSettings(
         resolution: resolution ?? this.resolution,
+        bitrateMbps: bitrateMbps ?? this.bitrateMbps,
         lockExposure: lockExposure ?? this.lockExposure,
         segmentMinutes: segmentMinutes ?? this.segmentMinutes,
         darkenScreen: darkenScreen ?? this.darkenScreen,
@@ -103,6 +122,7 @@ class RecordingSettings {
 
   Map<String, Object?> toJson() => {
         'resolution': resolution.name,
+        'bitrateMbps': bitrateMbps,
         'lockExposure': lockExposure,
         'segmentMinutes': segmentMinutes,
         'darkenScreen': darkenScreen,
@@ -159,15 +179,14 @@ enum Sport {
 }
 
 enum Resolution {
-  uhd4k('4K', 3840, 2160, 35000000),
-  hd1080('1080p', 1920, 1080, 16000000);
+  uhd4k('4K', 3840, 2160),
+  hd1080('1080p', 1920, 1080);
 
-  const Resolution(this.label, this.width, this.height, this.bitrateBps);
+  const Resolution(this.label, this.width, this.height);
 
   final String label;
   final int width;
   final int height;
-  final int bitrateBps;
 }
 
 /// How a phone actually recorded, after camera fallbacks. Becomes the

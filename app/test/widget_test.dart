@@ -65,6 +65,36 @@ void main() {
     expect(services.store.uploadSettings.enabled, isFalse);
   });
 
+  testWidgets('settings screen sets the recording rate, 20 Mbps unless changed', (tester) async {
+    // A small phone in landscape (the app's only orientation): the four
+    // rates must fit beside the title.
+    for (final size in const [Size(2001, 1125)]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final services = (await tester.runAsync(() async => fakeServices(await tempStore('abababab'))))!;
+      await tester.pumpWidget(MaterialApp(
+          key: ValueKey(size),
+          home: SettingsScreen(
+              store: services.store, account: services.account, uploads: services.uploads)));
+      await tester.pumpAndSettle();
+      final title = find.text('Recording rate (Mbps)');
+      await tester.scrollUntilVisible(title, 100);
+      await tester.ensureVisible(find.ancestor(of: title, matching: find.byType(ListTile)));
+      await tester.pumpAndSettle();
+      expect(find.text('Recommended. About 9 GB per hour per phone.'), findsOneWidget);
+      final tile = find.ancestor(of: title, matching: find.byType(ListTile));
+      for (final (mbps, gb) in const [(35, 16), (12, 5), (8, 4), (20, 9)]) {
+        await tester.tap(find.descendant(of: tile, matching: find.text('$mbps')));
+        await tester.runAsync(() => pumpEventQueue());
+        await tester.pump();
+        expect(services.store.settings.bitrateMbps, mbps);
+        expect(services.store.settings.toCaptureConfig().bitrateBps, mbps * 1000000);
+        expect(find.textContaining('About $gb GB per hour per phone.'), findsOneWidget);
+      }
+    }
+  });
+
   testWidgets('a linked phone offers deleting the account on the website', (tester) async {
     tester.view.physicalSize = const Size(2400, 1080);
     tester.view.devicePixelRatio = 3;
