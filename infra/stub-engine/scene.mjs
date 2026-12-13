@@ -26,8 +26,7 @@ export const TRUE_POINTS = {
   'right corner flag': [1850, 520],
   'far left corner flag': [520, 250],
   'far right corner flag': [1480, 250],
-  'halfway near end': [1000, 520],
-  'halfway far end': [1000, 250],
+  'halfway line near the camera': [1000, 520],
 };
 
 /** The first guess: right at the left end, off at the right. */
@@ -35,19 +34,22 @@ export const FIRST_FIT = {
   ...TRUE_POINTS,
   'right corner flag': [1905, 536],
   'far right corner flag': [1552, 228],
-  'halfway far end': [1022, 242],
 };
 
 const MARKINGS = [
   ['left corner flag', 'right corner flag'],
   ['far left corner flag', 'far right corner flag'],
   ['left corner flag', 'far left corner flag'],
-  ['right corner flag', 'far right corner flag'],
-  ['halfway near end', 'halfway far end'],
+  ['right corner flag', 'far right corner flag']
 ];
 
 /** The pitch markings for a set of points, as polylines in pixels. */
-export const linesPx = (pts) => MARKINGS.map(([a, b]) => [pts[a], pts[b]]);
+const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+/** The halfway line runs from its marked point to the middle of the far touchline. */
+export const linesPx = (pts) => [
+  ...MARKINGS.map(([a, b]) => [pts[a], pts[b]]),
+  [pts['halfway line near the camera'], mid(pts['far left corner flag'], pts['far right corner flag'])],
+];
 
 const path = (pts) => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join(' ');
 const stroke = (lines, colour, width) =>

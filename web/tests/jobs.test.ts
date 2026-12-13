@@ -62,7 +62,7 @@ describe('processing a game in the cloud (mock API)', () => {
 		job = await api.answerCheck(job, {
 			question: 'pitch',
 			round: 1,
-			points: { 'far right corner flag': corner, 'halfway far end': { skipped: true }, 'left corner flag': { fromFit: true } }
+			points: { 'far right corner flag': corner, 'halfway line near the camera': { skipped: true }, 'left corner flag': { fromFit: true } }
 		});
 		expect(job.status).toBe('refitting');
 		await expect(api.answerCheck(job, { question: 'pitch', round: 1, approve: true })).rejects.toSatisfy(refuses(409));

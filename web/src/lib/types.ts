@@ -78,6 +78,9 @@ export interface PitchPoint {
 	pitch: number;
 }
 
+/** How many a side: it says which goals stand on the pitch, and so how big the pitch is. */
+export type GameFormat = '11v11' | '9v9' | '7v7';
+
 export interface PitchQuestion {
 	round: number;
 	status: 'pending' | 'approved';
@@ -91,6 +94,8 @@ export interface PitchQuestion {
 	lines: [number, number][][];
 	/** Named keypoints where the fit puts them: what a correction starts from. */
 	points: Record<string, PitchPoint>;
+	/** The game's format as the engine has it, and the ones it knows. */
+	format?: { format: GameFormat; chosenBy?: string; options: GameFormat[] };
 	/** False when the pitch has to be marked before it can be approved. */
 	approveAllowed?: boolean;
 	/** Why the last answer wasn't accepted. */
@@ -131,7 +136,8 @@ interface ShareChoice {
 export type PitchAnswer = ShareChoice &
 	(
 		| { question: 'pitch'; round: number; approve: true }
-		| { question: 'pitch'; round: number; points: Record<string, PitchPointAnswer> }
+		/** `format` when the user chose one other than the question's: the pitch is fitted again for it. */
+		| { question: 'pitch'; round: number; points: Record<string, PitchPointAnswer>; format?: GameFormat }
 	);
 
 export interface CamerasAnswer {

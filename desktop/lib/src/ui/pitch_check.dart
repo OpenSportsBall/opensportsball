@@ -30,6 +30,11 @@ class _PitchCheckState extends State<PitchCheck> {
   late final Map<String, PitchPoint> _points = {for (final n in widget.question.points.keys) n: const FromFitPoint()};
   late String? _selected = widget.question.points.keys.firstOrNull;
   bool _share = true;
+
+  /// How many a side: the goals of that format tell the engine how big the pitch is.
+  late String _format = widget.question.format;
+  bool get _formatChanged => _format != widget.question.format;
+  static const _formatNames = {'11v11': '11-a-side', '9v9': '9-a-side', '7v7': '7-a-side'};
   final _viewer = TransformationController();
   bool _fitted = false;
   Size _view = Size.zero;
@@ -153,7 +158,8 @@ class _PitchCheckState extends State<PitchCheck> {
               const SizedBox(height: 4),
               Text(
                 _marking
-                    ? 'Pick a point on the right, then click where it really is on the picture. Skip any you can’t see. '
+                    ? 'Pick a point on the right, then click where it really is on the picture: the four corners, and one '
+                          'point anywhere on the halfway line close to the camera. Skip any you can’t see. '
                           'Scroll or pinch to zoom.'
                     : 'This is the pitch with the players taken out. Yellow is where we think the lines and goals are. '
                           'Everything after this depends on it, so check the corners, the boxes and the halfway line.',
@@ -251,7 +257,26 @@ class _PitchCheckState extends State<PitchCheck> {
                   ),
                 ),
               ],
-              if (!_marking) ...[
+              if (q.formats.isNotEmpty) ...[
+                DropdownButton<String>(
+                  value: _format,
+                  onChanged: ctl.busy ? null : (v) => setState(() => _format = v ?? _format),
+                  items: [
+                    for (final f in q.formats) DropdownMenuItem(value: f, child: Text(_formatNames[f] ?? f)),
+                  ],
+                ),
+                const SizedBox(width: 12),
+              ],
+              if (_formatChanged && !_marking)
+                FilledButton(
+                  onPressed: ctl.busy
+                      ? null
+                      : () => ctl.answer(
+                          (a) => a.markPitch(q.round, Map.of(_points), share: _share && !ctl.isLocal, format: _format),
+                        ),
+                  child: Text('Draw it again for ${_formatNames[_format] ?? _format}'),
+                )
+              else if (!_marking) ...[
                 OutlinedButton(
                   onPressed: () {
                     setState(() => _marking = true);
@@ -279,10 +304,23 @@ class _PitchCheckState extends State<PitchCheck> {
                 TextButton(onPressed: _fitAll, child: const Text('Whole pitch')),
                 const SizedBox(width: 12),
                 FilledButton(
-                  onPressed: _moved == 0 || ctl.busy
+                  onPressed: (_moved == 0 && !_formatChanged) || ctl.busy
                       ? null
-                      : () => ctl.answer((a) => a.markPitch(q.round, Map.of(_points), share: _share && !ctl.isLocal)),
-                  child: Text(_moved == 0 ? 'Move at least one point' : 'Refit with $_moved moved'),
+                      : () => ctl.answer(
+                          (a) => a.markPitch(
+                            q.round,
+                            Map.of(_points),
+                            share: _share && !ctl.isLocal,
+                            format: _formatChanged ? _format : null,
+                          ),
+                        ),
+                  child: Text(
+                    _moved == 0
+                        ? (_formatChanged
+                              ? 'Refit for ${_formatNames[_format] ?? _format}'
+                              : 'Move at least one point')
+                        : 'Refit with $_moved moved',
+                  ),
                 ),
               ],
             ],

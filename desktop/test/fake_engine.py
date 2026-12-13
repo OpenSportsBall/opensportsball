@@ -139,7 +139,8 @@ elif cmd == "prepare":
                   "background": "pitch/background.png", "overlay": "pitch/overlay.jpg",
                   "panorama": {"image": "background.png", "degPerPx": 0.5, "yawRange": [-50, 50], "pitchRange": [0, 20]},
                   "fit": {}, "lines": [[[-40, 10], [40, 10]]], "goals": [],
-                  "points": {"left corner flag": {"yaw": -40, "pitch": 10}}, "approveAllowed": True},
+                  "points": {"left corner flag": {"yaw": -40, "pitch": 10}}, "approveAllowed": True,
+                  "format": {"format": "11v11", "chosenBy": "default", "options": ["11v11", "9v9", "7v7"]}},
     }
     (eng / "questions.json").write_text(json.dumps(q))
     emit("questions", path="engine/questions.json", pending=pending())
