@@ -5,6 +5,9 @@
 // (shared/schemas/engine-questions.schema.json): a drawn pitch whose first
 // "fit" is visibly off at the right-hand end. Enough for the website's
 // pitch check to have something to approve and correct. No footage is read.
+// Its lines are drawn as a panorama shows straight lines on the ground
+// (great circles: the same sums as web/src/lib/pitchOutline.ts), so the
+// outline the pitch check draws from the marked points sits on them.
 
 export const WIDTH = 2000;
 export const HEIGHT = 600;
@@ -43,13 +46,36 @@ const MARKINGS = [
   ['right corner flag', 'far right corner flag']
 ];
 
-/** The pitch markings for a set of points, as polylines in pixels. */
-const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-/** The halfway line runs from its marked point to the middle of the far touchline. */
-export const linesPx = (pts) => [
-  ...MARKINGS.map(([a, b]) => [pts[a], pts[b]]),
-  [pts['halfway line near the camera'], mid(pts['far left corner flag'], pts['far right corner flag'])],
+const RAD = Math.PI / 180;
+const dir = ({ yaw, pitch }) => [
+  Math.sin(yaw * RAD) * Math.cos(pitch * RAD), Math.sin(pitch * RAD), Math.cos(yaw * RAD) * Math.cos(pitch * RAD),
 ];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+/** The straight ground line between two directions, as [yaw, pitch] degrees. */
+function arc(a, b, steps = 64) {
+  const w = Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])));
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const f = i / steps, ka = Math.sin((1 - f) * w) / Math.sin(w), kb = Math.sin(f * w) / Math.sin(w);
+    const v = [0, 1, 2].map((k) => ka * a[k] + kb * b[k]);
+    return [Math.atan2(v[0], v[2]) / RAD, Math.asin(Math.max(-1, Math.min(1, v[1]))) / RAD];
+  });
+}
+
+/** The four sides and the halfway line for a set of points (pixels), as polylines in panorama degrees.
+ *  The halfway line runs from its marked point to the far touchline, towards where the goal lines meet. */
+export function linesDeg(pts) {
+  const at = (name) => dir(toDeg(pts[name]));
+  const [nl, fl, nr, fr, h] = ['left corner flag', 'far left corner flag', 'right corner flag',
+    'far right corner flag', 'halfway line near the camera'].map(at);
+  let far = cross(cross(h, cross(cross(nl, fl), cross(nr, fr))), cross(fl, fr));
+  const n = Math.hypot(...far) * (far[1] < 0 ? -1 : 1); // of the two opposite meeting points, the one on the ground
+  far = far.map((x) => x / n);
+  return [...MARKINGS.map(([a, b]) => arc(at(a), at(b))), arc(h, far)];
+}
+
+/** The same in pixels. */
+export const linesPx = (pts) =>
+  linesDeg(pts).map((l) => l.map(([yaw, pitch]) => toPx({ yaw, pitch }).map((v) => Math.round(v * 10) / 10)));
 
 const path = (pts) => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join(' ');
 const stroke = (lines, colour, width) =>

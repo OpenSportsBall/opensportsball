@@ -269,8 +269,18 @@ export function createMockFetch(opts: MockOptions = {}): typeof fetch {
 		}
 	}
 
-	const jobOf = (gameId: string, recordingId: string, jobId: string) =>
-		jobs.find((m) => m.job.gameId === gameId && m.job.recordingId === recordingId && m.job.jobId === jobId);
+	/** A job id that is always there, already waiting at the pitch check, so
+	 *  the check has a link that opens in any tab:
+	 *  /check?game=<a game>&recording=<its recording>&job=pitch-check */
+	const DEMO_JOB_ID = 'pitch-check';
+	const jobOf = (gameId: string, recordingId: string, jobId: string) => {
+		const found = jobs.find((m) => m.job.gameId === gameId && m.job.recordingId === recordingId && m.job.jobId === jobId);
+		if (found || jobId !== DEMO_JOB_ID) return found;
+		const m = newJob(gameId, recordingId, now());
+		Object.assign(m.job, { jobId, status: 'needs_answers' });
+		m.hasQuestions = true;
+		return m;
+	};
 	/** The newest job of a recording. */
 	const latestJob = (gameId: string, recordingId: string) =>
 		jobs.filter((m) => m.job.gameId === gameId && m.job.recordingId === recordingId).at(-1);
