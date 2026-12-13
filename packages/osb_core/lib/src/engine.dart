@@ -193,6 +193,8 @@ class PitchQuestion {
     required this.approveAllowed,
     this.problem,
     this.fit = const {},
+    this.format = '11v11',
+    this.formats = const [],
   });
 
   final int round;
@@ -210,6 +212,12 @@ class PitchQuestion {
   final bool approveAllowed;
   final String? problem;
   final Map<String, Object?> fit;
+
+  /// How many a side the engine takes the game for ('11v11', '9v9', '7v7'):
+  /// that format's goals size the pitch. [formats] are the ones it knows;
+  /// empty from an engine that doesn't ask.
+  final String format;
+  final List<String> formats;
 
   bool get pending => status == 'pending';
 
@@ -230,6 +238,8 @@ class PitchQuestion {
         approveAllowed: j['approveAllowed'] as bool? ?? true,
         problem: j['problem'] as String?,
         fit: ((j['fit'] as Map?) ?? {}).cast(),
+        format: (j['format'] as Map?)?['format'] as String? ?? '11v11',
+        formats: [for (final f in ((j['format'] as Map?)?['options'] as List? ?? [])) '$f'],
       );
 }
 
@@ -327,10 +337,12 @@ class EngineAnswers {
 
   void approvePitch(int round, {required bool share}) => pitch = {'round': round, 'approve': true, 'share': share};
 
-  void markPitch(int round, Map<String, PitchPoint> points, {required bool share}) => pitch = {
+  /// [format] when the user chose one other than the question's: the pitch is fitted again for it.
+  void markPitch(int round, Map<String, PitchPoint> points, {required bool share, String? format}) => pitch = {
         'round': round,
         'points': {for (final e in points.entries) e.key: e.value.toJson()},
         'share': share,
+        if (format != null) 'format': format,
       };
 
   void answerCameras(int round, {required bool mainLeft}) =>

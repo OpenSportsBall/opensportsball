@@ -77,6 +77,31 @@ void main() {
     expect(q.pending, isEmpty);
   });
 
+  test('the game format is read from the question and sent only when given', () {
+    final q = PitchQuestion.fromJson({
+      'round': 1,
+      'status': 'pending',
+      'background': 'pitch/background.png',
+      'points': <String, Object?>{},
+      'format': {
+        'format': '9v9',
+        'chosenBy': 'user',
+        'options': ['11v11', '9v9', '7v7']
+      },
+    });
+    expect(q.format, '9v9');
+    expect(q.formats, ['11v11', '9v9', '7v7']);
+    // An engine that doesn't ask: 11v11, and no choice to show.
+    final old = PitchQuestion.fromJson(
+        {'round': 1, 'status': 'pending', 'background': 'b.png', 'points': <String, Object?>{}});
+    expect(old.format, '11v11');
+    expect(old.formats, isEmpty);
+    final a = EngineAnswers()..markPitch(1, {'x': const FromFitPoint()}, share: false, format: '7v7');
+    expect((a.toJson()['pitch'] as Map)['format'], '7v7');
+    final b = EngineAnswers()..markPitch(1, {'x': const FromFitPoint()}, share: false);
+    expect((b.toJson()['pitch'] as Map).containsKey('format'), isFalse);
+  });
+
   test('writes answers the engine schema accepts', () async {
     final dir = await Directory.systemTemp.createTemp('osb_ans');
     addTearDown(() => dir.delete(recursive: true));

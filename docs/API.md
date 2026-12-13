@@ -532,8 +532,14 @@ that question's answer from `shared/schemas/engine-answers.schema.json`.
 {"question": "pitch", "round": 1,
  "points": {"left corner flag": {"yaw": -79.2, "pitch": 21.0},
             "right corner flag": {"skipped": true}, "halfway far end": {"fromFit": true}}}
+{"question": "pitch", "round": 1, "format": "9v9",
+ "points": {"left corner flag": {"fromFit": true}}}
 {"question": "cameras", "round": 1, "leftPhone": "secondary"}
 ```
+
+`format` (`11v11`, `9v9` or `7v7`) goes with `points` when the user chose a
+format other than the question's (`pitch.format.format`): the goals of that
+format size the pitch, so the engine fits it again and asks again.
 
 - `round` is the `round` of the question being answered.
 - An approved pitch closes that check here. When none is open the run job

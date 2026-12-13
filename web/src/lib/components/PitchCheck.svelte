@@ -9,7 +9,7 @@
 	 * panorama degrees; `panorama` says how they map to the picture's pixels.
 	 */
 	import ShareSwitch from '#lib/components/ShareSwitch.svelte';
-	import type { PitchAnswer, PitchPointAnswer, PitchQuestion } from '#lib/types.ts';
+	import type { GameFormat, PitchAnswer, PitchPointAnswer, PitchQuestion } from '#lib/types.ts';
 
 	let { q, busy, onanswer }: { q: PitchQuestion; busy: boolean; onanswer: (a: PitchAnswer) => void } = $props();
 
@@ -32,6 +32,13 @@
 	);
 	let selected = $state<string | null>(null);
 	let share = $state(true);
+	/** How many a side. The goals of that format tell the engine how big the
+	 *  pitch is, so a change is sent with the points and the pitch fitted again. */
+	const FORMAT_NAMES: Record<GameFormat, string> = { '11v11': '11-a-side', '9v9': '9-a-side', '7v7': '7-a-side' };
+	// svelte-ignore state_referenced_locally
+	const askedFormat = q.format?.format ?? '11v11';
+	let format = $state<GameFormat>(askedFormat);
+	const formatChanged = $derived(format !== askedFormat);
 	/** How much wider than its frame the picture is drawn: a real panorama
 	 *  is thousands of pixels wide, and the lines have to be judged closely. */
 	let zoom = $state(1);
@@ -41,7 +48,7 @@
 	/** Picture pixels per screen pixel, so handles stay a finger wide. */
 	const scale = $derived(shownWidth > 0 && width > 0 ? width / shownWidth : 2);
 	const d = (line: [number, number][]) => line.map(([yaw, pitch], i) => `${i ? 'L' : 'M'}${x(yaw)} ${y(pitch)}`).join(' ');
-	const changed = $derived(points.some((p) => p.moved || p.skipped));
+	const changed = $derived(formatChanged || points.some((p) => p.moved || p.skipped));
 	const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 	const label = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
 
@@ -89,6 +96,7 @@
 			question: 'pitch',
 			round: q.round,
 			share,
+			...(formatChanged ? { format } : {}),
 			points: Object.fromEntries(
 				points.map((p): [string, PitchPointAnswer] => [
 					p.name,
@@ -102,8 +110,9 @@
 
 <p>
 	{#if marking}
-		Drag each numbered point to where it really is on the pitch. Leave the ones that are already right. If you can't
-		see one, tick <strong>Can't see it</strong>.
+		Drag each numbered point to where it really is on the pitch: the four corners, and one point on the halfway
+		line, which can go anywhere on that line close to the camera. Leave the ones that are already right. If you
+		can't see one, tick <strong>Can't see it</strong>.
 	{:else}
 		Here is the pitch with our best guess at its lines drawn in red. Do the red lines sit on the painted lines?
 	{/if}
@@ -180,6 +189,22 @@
 	</ol>
 {/if}
 
+{#if q.format && pano}
+	<fieldset class="format">
+		<legend>What kind of game is this?</legend>
+		{#each q.format.options as f (f)}
+			<label><input type="radio" name="format" value={f} bind:group={format} disabled={busy} /> {FORMAT_NAMES[f] ?? f}</label>
+		{/each}
+		<span class="muted small">
+			{#if formatChanged}
+				We'll draw the pitch again for a {FORMAT_NAMES[format]} game.
+			{:else}
+				The size of the goals tells us how big the pitch is.
+			{/if}
+		</span>
+	</fieldset>
+{/if}
+
 <ShareSwitch bind:share label="Share this pitch map to help improve pitch detection" disabled={busy} />
 
 <div class="actions">
@@ -189,6 +214,10 @@
 		</button>
 		{#if !mustMark}<button class="btn" onclick={() => (marking = false)} disabled={busy}>Back</button>{/if}
 		{#if !changed}<span class="muted small">Move a point first.</span>{/if}
+	{:else if formatChanged}
+		<button class="btn btn-primary" onclick={send} disabled={busy}>
+			{busy ? 'Sending…' : `Draw it again for ${FORMAT_NAMES[format]}`}
+		</button>
 	{:else}
 		{#if !mustMark}
 			<button class="btn btn-primary" onclick={approve} disabled={busy}>
@@ -202,6 +231,21 @@
 </div>
 
 <style>
+	.format {
+		border: 0;
+		padding: 0;
+		margin: 0.75rem 0;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.25rem 1rem;
+	}
+	.format legend {
+		float: left;
+		padding: 0;
+		margin-right: 0.25rem;
+		font-weight: 600;
+	}
 	.problem {
 		background: var(--danger-bg);
 		color: var(--danger);

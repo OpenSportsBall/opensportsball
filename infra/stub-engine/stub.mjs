@@ -134,6 +134,11 @@ async function writeQuestions(st) {
         overlay: 'pitch/overlay.svg',
         panorama: PANORAMA,
         fit: { lengthM: 100, widthM: 64, cameraHeightM: 3, fittedWith: st.pitch.round > 1 ? 'lines+taps' : 'lines' },
+        format: {
+          format: st.pitch.format ?? '11v11',
+          chosenBy: st.pitch.format ? 'user' : 'default',
+          options: ['11v11', '9v9', '7v7'],
+        },
         lines: linesPx(st.pitch.points).map((l) => l.map((p) => [toDeg(p).yaw, toDeg(p).pitch])),
         goals: [],
         points: Object.fromEntries(Object.entries(st.pitch.points).map(([name, p]) => [name, toDeg(p)])),
@@ -157,6 +162,7 @@ function applyAnswers(st, answers) {
       for (const [name, p] of Object.entries(a.points)) {
         if (typeof p.yaw === 'number' && st.pitch.points[name]) st.pitch.points[name] = toPx(p);
       }
+      if (a.format) st.pitch.format = a.format;
       st.pitch.round += 1;
     }
   }

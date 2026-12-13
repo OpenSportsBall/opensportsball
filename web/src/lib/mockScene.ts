@@ -7,7 +7,7 @@
  * (infra/stub-engine/scene.mjs): a drawn pitch whose first "fit" is off at
  * the right-hand end. Pictures are data URLs.
  */
-import type { Panorama, PitchAnswer, PitchQuestion } from './types';
+import type { GameFormat, Panorama, PitchAnswer, PitchQuestion } from './types';
 
 const WIDTH = 2000;
 const HEIGHT = 600;
@@ -28,18 +28,21 @@ const TRUE_POINTS: Record<string, Px> = {
 	'right corner flag': [1850, 520],
 	'far left corner flag': [520, 250],
 	'far right corner flag': [1480, 250],
-	'halfway near end': [1000, 520],
-	'halfway far end': [1000, 250]
+	'halfway line near the camera': [1000, 520],
 };
 
 const MARKINGS = [
 	['left corner flag', 'right corner flag'],
 	['far left corner flag', 'far right corner flag'],
 	['left corner flag', 'far left corner flag'],
-	['right corner flag', 'far right corner flag'],
-	['halfway near end', 'halfway far end']
+	['right corner flag', 'far right corner flag']
 ];
-const linesPx = (pts: Record<string, Px>): Px[][] => MARKINGS.map(([a, b]) => [pts[a], pts[b]]);
+const mid = (a: Px, b: Px): Px => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+/** The halfway line runs from its marked point to the middle of the far touchline. */
+const linesPx = (pts: Record<string, Px>): Px[][] => [
+	...MARKINGS.map(([a, b]) => [pts[a], pts[b]]),
+	[pts['halfway line near the camera'], mid(pts['far left corner flag'], pts['far right corner flag'])]
+];
 
 const dataUrl = (svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`;
 const path = (pts: Px[]) => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join(' ');
@@ -62,7 +65,7 @@ ${fit ? stroke(linesPx(fit), '#e0261c', 4) : ''}
 
 /** Where the engine has got to with the pitch check. */
 export interface MockChecks {
-	pitch: { round: number; status: 'pending' | 'approved'; points: Record<string, Px> };
+	pitch: { round: number; status: 'pending' | 'approved'; points: Record<string, Px>; format?: GameFormat };
 }
 
 export const firstChecks = (): MockChecks => ({
@@ -74,7 +77,6 @@ export const firstChecks = (): MockChecks => ({
 			...structuredClone(TRUE_POINTS),
 			'right corner flag': [1905, 536],
 			'far right corner flag': [1552, 228],
-			'halfway far end': [1022, 242]
 		}
 	}
 });
@@ -89,6 +91,7 @@ export function applyAnswer(st: MockChecks, a: PitchAnswer): boolean {
 		return false;
 	}
 	for (const [name, p] of Object.entries(a.points)) if ('yaw' in p && st.pitch.points[name]) st.pitch.points[name] = toPx(p);
+	if (a.format) st.pitch.format = a.format;
 	st.pitch.round++;
 	return true;
 }
@@ -102,6 +105,7 @@ export function pitchQuestion(st: MockChecks): PitchQuestion {
 		overlay: 'pitch/overlay.svg',
 		overlayUrl: dataUrl(pitchSvg(st.pitch.points)),
 		panorama: PANORAMA,
+		format: { format: st.pitch.format ?? '11v11', chosenBy: st.pitch.format ? 'user' : 'default', options: ['11v11', '9v9', '7v7'] },
 		lines: linesPx(st.pitch.points).map((l) => l.map((p) => [toDeg(p).yaw, toDeg(p).pitch] as [number, number])),
 		points: Object.fromEntries(Object.entries(st.pitch.points).map(([name, p]) => [name, toDeg(p)]))
 	};
