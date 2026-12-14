@@ -9,6 +9,7 @@
 	 * panorama degrees; `panorama` says how they map to the picture's pixels.
 	 */
 	import ShareSwitch from '#lib/components/ShareSwitch.svelte';
+	import { outline } from '#lib/pitchOutline.ts';
 	import type { GameFormat, PitchAnswer, PitchPointAnswer, PitchQuestion } from '#lib/types.ts';
 
 	let { q, busy, onanswer }: { q: PitchQuestion; busy: boolean; onanswer: (a: PitchAnswer) => void } = $props();
@@ -48,6 +49,9 @@
 	/** Picture pixels per screen pixel, so handles stay a finger wide. */
 	const scale = $derived(shownWidth > 0 && width > 0 ? width / shownWidth : 2);
 	const d = (line: [number, number][]) => line.map(([yaw, pitch], i) => `${i ? 'L' : 'M'}${x(yaw)} ${y(pitch)}`).join(' ');
+	/** The outline the points give as they stand, drawn while they are dragged:
+	 *  the fitted lines only move once the points are sent and the pitch is fitted again. */
+	const live = $derived(outline(Object.fromEntries(points.filter((p) => !p.skipped).map((p) => [p.name, p]))));
 	const changed = $derived(formatChanged || points.some((p) => p.moved || p.skipped));
 	const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 	const label = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
@@ -112,7 +116,8 @@
 	{#if marking}
 		Drag each numbered point to where it really is on the pitch: the four corners, and one point on the halfway
 		line, which can go anywhere on that line close to the camera. Leave the ones that are already right. If you
-		can't see one, tick <strong>Can't see it</strong>.
+		can't see one, tick <strong>Can't see it</strong>. The yellow lines follow your points as you move them: a
+		corner is right when they sit on the paint.
 	{:else}
 		Here is the pitch with our best guess at its lines drawn in red. Do the red lines sit on the painted lines?
 	{/if}
@@ -142,6 +147,10 @@
 				{#each q.lines as line, i (i)}
 					<path class="fit halo" d={d(line)} stroke-width={3 * scale} />
 					<path class="fit" d={d(line)} stroke-width={1.5 * scale} />
+				{/each}
+				{#each live as line, i (i)}
+					<path class="live halo" d={d(line)} stroke-width={3.5 * scale} />
+					<path class="live" d={d(line)} stroke-width={1.5 * scale} />
 				{/each}
 				{#each points as p, i (p.name)}
 					{#if !p.skipped}
@@ -293,6 +302,15 @@
 	.fit.halo {
 		stroke: rgb(0 0 0 / 45%);
 		stroke-dasharray: none;
+	}
+	.live {
+		fill: none;
+		stroke: #ffe14d;
+		stroke-linecap: round;
+		pointer-events: none;
+	}
+	.live.halo {
+		stroke: rgb(0 0 0 / 45%);
 	}
 	.handle {
 		cursor: grab;

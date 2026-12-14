@@ -160,6 +160,7 @@ class _PitchCheckState extends State<PitchCheck> {
                 _marking
                     ? 'Pick a point on the right, then click where it really is on the picture: the four corners, and one '
                           'point anywhere on the halfway line close to the camera. Skip any you can’t see. '
+                          'The outline follows your points: a corner is right when its lines sit on the paint. '
                           'Scroll or pinch to zoom.'
                     : 'This is the pitch with the players taken out. Yellow is where we think the lines and goals are. '
                           'Everything after this depends on it, so check the corners, the boxes and the halfway line.',
@@ -261,9 +262,7 @@ class _PitchCheckState extends State<PitchCheck> {
                 DropdownButton<String>(
                   value: _format,
                   onChanged: ctl.busy ? null : (v) => setState(() => _format = v ?? _format),
-                  items: [
-                    for (final f in q.formats) DropdownMenuItem(value: f, child: Text(_formatNames[f] ?? f)),
-                  ],
+                  items: [for (final f in q.formats) DropdownMenuItem(value: f, child: Text(_formatNames[f] ?? f))],
                 ),
                 const SizedBox(width: 12),
               ],
@@ -316,9 +315,7 @@ class _PitchCheckState extends State<PitchCheck> {
                         ),
                   child: Text(
                     _moved == 0
-                        ? (_formatChanged
-                              ? 'Refit for ${_formatNames[_format] ?? _format}'
-                              : 'Move at least one point')
+                        ? (_formatChanged ? 'Refit for ${_formatNames[_format] ?? _format}' : 'Move at least one point')
                         : 'Refit with $_moved moved',
                   ),
                 ),
@@ -431,6 +428,31 @@ class _PitchPainter extends CustomPainter {
     for (final l in question.lines) {
       if (l.length < 2) continue;
       canvas.drawPath(Path()..addPolygon([for (final p in l) px(p)], false), line);
+    }
+    if (showPoints) {
+      // The outline the points give as they stand: the fitted lines only move once the points are
+      // sent and the pitch is fitted again.
+      final live = pitchOutline({
+        for (final name in question.points.keys)
+          if (!skipped.contains(name)) name: where(name),
+      });
+      canvas.save();
+      canvas.clipRect(Offset.zero & Size(pano.width, pano.height));
+      for (final (paint) in [
+        Paint()
+          ..color = Colors.black.withValues(alpha: 0.45)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4 * k,
+        Paint()
+          ..color = selectedColor
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.8 * k,
+      ]) {
+        for (final l in live) {
+          canvas.drawPath(Path()..addPolygon([for (final p in l) px(p)], false), paint);
+        }
+      }
+      canvas.restore();
     }
     final goal = Paint()
       ..color = Colors.white.withValues(alpha: 0.9)
